@@ -29,7 +29,9 @@ namespace QuackAPI.Events.Handlers
             where T : System.EventArgs
         {
             if (handlers == null)
+            {
                 return;
+            }
 
             foreach (EventHandler<T> handler in handlers.GetInvocationList())
             {

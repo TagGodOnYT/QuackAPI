@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Threading;
 using FishNet;
 using FishNet.Connection;
@@ -17,6 +18,8 @@ namespace QuackAPI.API.Features
         private static IReadOnlyList<Player> _snapshot = Array.AsReadOnly(Array.Empty<Player>());
         private static NetworkManager? _manager;
         private static int _threadId;
+        private static readonly Stopwatch PollClock = Stopwatch.StartNew();
+        private static long _nextPoll;
         private static Action<string> _log = _ => { };
         private static string? _lastError;
 
@@ -36,10 +39,19 @@ namespace QuackAPI.API.Features
         {
             _threadId = Thread.CurrentThread.ManagedThreadId;
             _log = log;
+            _nextPoll = 0;
         }
 
         internal static void Tick()
         {
+            // No need to rebuild a player list 300 times a second. The ducks can wait 100 ms.
+            long now = PollClock.ElapsedMilliseconds;
+            if (now < _nextPoll)
+            {
+                return;
+            }
+
+            _nextPoll = now + 100;
             try
             {
                 Refresh();
@@ -75,7 +87,9 @@ namespace QuackAPI.API.Features
                     foreach (NetworkConnection connection in server.Clients.Values)
                     {
                         if (connection == null || !connection.IsAuthenticated || !connection.IsActive || connection.Disconnecting)
+                        {
                             continue;
+                        }
 
                         int id = connection.ClientId;
 
@@ -96,7 +110,9 @@ namespace QuackAPI.API.Features
             foreach (Player player in _players.Values)
             {
                 if (!current.TryGetValue(player.Id, out Player existing) || !ReferenceEquals(existing, player))
+                {
                     left.Add(player);
+                }
             }
 
             // Publish everything before firing events so plugins see the new state, not yesterday's news.
@@ -112,25 +128,37 @@ namespace QuackAPI.API.Features
             }
 
             foreach (Player player in left)
+            {
                 ServerEvents.RaisePlayerLeft(new PlayerEventArgs(player), _log);
+            }
 
             if (previous != next)
+            {
                 ServerEvents.RaiseSessionChanged(new SessionChangedEventArgs(previous, next), _log);
+            }
 
             foreach (Player player in joined)
+            {
                 ServerEvents.RaisePlayerJoined(new PlayerEventArgs(player), _log);
+            }
         }
 
         private static SessionState ReadState(NetworkManager? manager)
         {
             if (manager == null || !manager.Initialized)
+            {
                 return SessionState.Offline;
+            }
 
             if (manager.IsHostStarted)
+            {
                 return SessionState.Host;
+            }
 
             if (manager.IsServerStarted)
+            {
                 return SessionState.Server;
+            }
 
             return manager.IsClientStarted ? SessionState.Client : SessionState.Offline;
         }
@@ -138,14 +166,20 @@ namespace QuackAPI.API.Features
         internal static bool IsCurrent(Player player)
         {
             if (Thread.CurrentThread.ManagedThreadId != _threadId || _manager == null || !IsServer)
+            {
                 return false;
+            }
 
             if (!ReferenceEquals(InstanceFinder.NetworkManager, _manager) || !_manager.IsServerStarted)
+            {
                 return false;
+            }
 
             var server = _manager.ServerManager;
             if (server == null || !server.Started)
+            {
                 return false;
+            }
 
             return _players.TryGetValue(player.Id, out Player tracked)
                 && ReferenceEquals(tracked, player)
@@ -160,10 +194,14 @@ namespace QuackAPI.API.Features
         {
             // Host-only, and recheck actual authority. A cached bool is not a permission system.
             if (Thread.CurrentThread.ManagedThreadId != _threadId || !IsHost || _manager == null || !_manager.IsHostStarted)
+            {
                 return false;
+            }
 
             if (!IsCurrent(player) || player.IsHost || player.Connection.IsHost || player.Connection.IsLocalClient)
+            {
                 return false;
+            }
 
             // Let FishNet handle the normal disconnect. No packet shenanigans required.
             player.Connection.Disconnect(false);
@@ -180,10 +218,14 @@ namespace QuackAPI.API.Features
             State = SessionState.Offline;
 
             foreach (Player player in old)
+            {
                 ServerEvents.RaisePlayerLeft(new PlayerEventArgs(player), _log);
+            }
 
             if (previous != State)
+            {
                 ServerEvents.RaiseSessionChanged(new SessionChangedEventArgs(previous, State), _log);
+            }
         }
 
         internal static void Shutdown()
