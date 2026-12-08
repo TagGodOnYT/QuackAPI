@@ -1,4 +1,5 @@
 using MelonLoader;
+using QuackAPI.Utilities;
 using QuackAPI.API.Features;
 using QuackAPI.Events.EventArgs;
 using QuackAPI.Events.Handlers;
@@ -12,6 +13,7 @@ namespace QuackAPI
     public sealed class Bootstrap : MelonMod
     {
         private bool _firstUpdate = true;
+        private PlayerLogging? _playerLogging;
         private MelonPreferences_Entry<bool>? _debugLogging;
 
         public override void OnInitializeMelon()
@@ -20,6 +22,7 @@ namespace QuackAPI
             _debugLogging = preferences.CreateEntry("DebugLogging", false,
                 "Debug logging", "Show raw FishNet callbacks and initialization diagnostics.");
 
+            _playerLogging = new PlayerLogging(message => LoggerInstance.Msg(message), DebugLog);
             Server.Initialize(message => LoggerInstance.Error(message));
             ServerEvents.SessionChanged += OnSessionChanged;
             ServerEvents.PlayerJoined += OnPlayerJoined;
@@ -40,6 +43,7 @@ namespace QuackAPI
             }
 
             Server.Tick();
+            _playerLogging?.Tick();
         }
 
         private void DebugLog(string message)
@@ -58,14 +62,14 @@ namespace QuackAPI
 
         private void OnPlayerJoined(object? sender, PlayerEventArgs args)
         {
-            LoggerInstance.Msg($"Player joined: {args.Player.Id}");
+            _playerLogging?.Joined(args.Player);
         }
 
         private void OnLocalHostChanged(object? sender, LocalHostChangedEventArgs args)
         {
             if (args.Player != null)
             {
-                LoggerInstance.Msg($"Local host resolved: {args.Player.Id}");
+                DebugLog($"Local host resolved: {args.Player.Id}");
             }
             else
             {
@@ -75,19 +79,12 @@ namespace QuackAPI
 
         private void OnPlayerIdentityChanged(object? sender, PlayerEventArgs args)
         {
-            if (args.Player.IdentityReady)
-            {
-                LoggerInstance.Msg($"Player identity resolved: {args.Player} (Steam identity: {args.Player.SteamId.HasValue})");
-            }
-            else
-            {
-                DebugLog($"Player identity cleared: {args.Player.Id}");
-            }
+            _playerLogging?.IdentityChanged(args.Player);
         }
 
         private void OnPlayerLeft(object? sender, PlayerEventArgs args)
         {
-            LoggerInstance.Msg($"Player left: {args.Player.Id}");
+            _playerLogging?.Left(args.Player);
         }
 
         public override void OnDeinitializeMelon()
@@ -95,6 +92,7 @@ namespace QuackAPI
             IdentityHooks.Shutdown();
             NetworkHooks.Shutdown();
             Server.Shutdown();
+            _playerLogging = null;
             ServerEvents.SessionChanged -= OnSessionChanged;
             ServerEvents.PlayerJoined -= OnPlayerJoined;
             ServerEvents.PlayerLeft -= OnPlayerLeft;

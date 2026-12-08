@@ -4,11 +4,11 @@ An early MelonLoader API for Quack Hunters, intended for singleplayer tooling an
 
 ## Building
 
-Requires the .NET Framework 4.7.2 targeting pack and a local copy of the game with MelonLoader installed. The project uses local game assembly references. Override the game location using `-p:GamePath="C:\path\to\QuackHuntersDemo"` when building, or set it in your local build configuration. Use `-p:DeployMod=false` to skip copying the built DLL to Mods.
+Requires the .NET Framework 4.8 targeting pack and a local copy of the game with MelonLoader installed. The project uses local game assembly references. Override the game location using `-p:GamePath="C:\path\to\QuackHuntersDemo"` when building, or set it in your local build configuration. Use `-p:DeployMod=false` to skip copying the built DLL to Mods.
 
 ## Logging
 
-Normal logging reports API initialization, session transitions, authenticated player joins/leaves and host resolution. Raw FishNet callbacks and initialization diagnostics are off by default; errors are always logged.
+Normal logging reports API initialization, session transitions and named player joins/leaves. Join messages wait for a resolved name to settle for two seconds, with a five-second maximum wait; early departures still log both messages. Identity changes, local host resolution, resolved Steam IDs, raw FishNet callbacks and initialization diagnostics are debug-only. API event timing is unchanged. Errors are always logged.
 
 To enable verbose diagnostics, set `DebugLogging = true` in the `[QuackAPI]` section of `UserData/MelonPreferences.cfg` and restart the game.
 
