@@ -10,8 +10,8 @@ namespace QuackAPI.API.Features
         /// <summary>Session-local ID. Never use this for persistent bans.</summary>
         public int Id { get; }
 
-        /// <summary>Whether this was the local host when the connection was tracked.</summary>
-        public bool IsHost { get; }
+        /// <summary>Whether this connection currently belongs to the local host.</summary>
+        public bool IsHost => IsConnected && Server.IsHost && (Connection.IsHost || Connection.IsLocalClient);
 
         /// <summary>Whether this exact connection is still active and tracked.</summary>
         public bool IsConnected => Server.IsCurrent(this);
@@ -20,7 +20,6 @@ namespace QuackAPI.API.Features
         {
             Connection = connection;
             Id = connection.ClientId;
-            IsHost = connection.IsHost || connection.IsLocalClient;
         }
 
         /// <summary>Requests disconnection from the local host's session.</summary>

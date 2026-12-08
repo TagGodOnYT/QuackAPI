@@ -21,6 +21,11 @@ namespace QuackAPI.API.Features
         private static int _threadId;
         private static readonly Stopwatch PollClock = Stopwatch.StartNew();
         private static long _nextPoll;
+        private static int _refreshRequested;
+        private static Player? _localHost;
+
+        /// <summary>The local host connection, once FishNet has identified it.</summary>
+        public static Player? LocalHost => _localHost != null && _localHost.IsHost ? _localHost : null;
         private static Action<string> _log = _ => { };
         private static string? _lastError;
 
@@ -41,18 +46,20 @@ namespace QuackAPI.API.Features
             _threadId = Thread.CurrentThread.ManagedThreadId;
             _log = log;
             _nextPoll = 0;
+            RequestRefresh();
         }
 
         internal static void Tick()
         {
-            // No need to rebuild a player list 300 times a second. The ducks can wait 100 ms.
+            // Native callbacks request a refresh on the next frame. The fallback catches late host state changes.
             long now = PollClock.ElapsedMilliseconds;
-            if (now < _nextPoll)
+            bool requested = Interlocked.Exchange(ref _refreshRequested, 0) != 0;
+            if (!requested && now < _nextPoll)
             {
                 return;
             }
 
-            _nextPoll = now + 100;
+            _nextPoll = now + (State == SessionState.Host && LocalHost != null ? 1000 : 100);
             try
             {
                 Refresh();
@@ -72,7 +79,7 @@ namespace QuackAPI.API.Features
 
         internal static void RequestRefresh()
         {
-            _nextPoll = 0;
+            Interlocked.Exchange(ref _refreshRequested, 1);
         }
 
         private static void Refresh()
@@ -132,6 +139,25 @@ namespace QuackAPI.API.Features
                 var players = new Player[current.Count];
                 current.Values.CopyTo(players, 0);
                 _snapshot = Array.AsReadOnly(players);
+            }
+
+            Player? host = null;
+            if (next == SessionState.Host)
+            {
+                foreach (Player player in _snapshot)
+                {
+                    if (player.IsHost)
+                    {
+                        host = player;
+                        break;
+                    }
+                }
+            }
+
+            if (!ReferenceEquals(_localHost, host))
+            {
+                _localHost = host;
+                ServerEvents.RaiseLocalHostChanged(new LocalHostChangedEventArgs(host), _log);
             }
 
             foreach (Player player in left)
@@ -205,7 +231,8 @@ namespace QuackAPI.API.Features
                 return false;
             }
 
-            if (!IsCurrent(player) || player.IsHost || player.Connection.IsHost || player.Connection.IsLocalClient)
+            // Wait until the local host is known. Accidentally kicking ourselves would be impressive, but no.
+            if (LocalHost == null || !IsCurrent(player) || ReferenceEquals(LocalHost, player) || player.IsHost || player.Connection.IsHost || player.Connection.IsLocalClient)
             {
                 return false;
             }
@@ -223,6 +250,11 @@ namespace QuackAPI.API.Features
             _players.Clear();
             _snapshot = Array.AsReadOnly(Array.Empty<Player>());
             State = SessionState.Offline;
+            if (_localHost != null)
+            {
+                _localHost = null;
+                ServerEvents.RaiseLocalHostChanged(new LocalHostChangedEventArgs(null), _log);
+            }
 
             foreach (Player player in old)
             {

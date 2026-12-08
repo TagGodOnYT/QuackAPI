@@ -19,6 +19,7 @@ namespace QuackAPI
             ServerEvents.SessionChanged += OnSessionChanged;
             ServerEvents.PlayerJoined += OnPlayerJoined;
             ServerEvents.PlayerLeft += OnPlayerLeft;
+            ServerEvents.LocalHostChanged += OnLocalHostChanged;
             NetworkHooks.Initialize(message => LoggerInstance.Msg(message), message => LoggerInstance.Error(message));
             LoggerInstance.Msg("QuackAPI initialized.");
         }
@@ -44,6 +45,11 @@ namespace QuackAPI
             LoggerInstance.Msg($"Player joined: {args.Player.Id} (host: {args.Player.IsHost})");
         }
 
+        private void OnLocalHostChanged(object? sender, LocalHostChangedEventArgs args)
+        {
+            LoggerInstance.Msg(args.Player == null ? "Local host cleared." : $"Local host resolved: {args.Player.Id}");
+        }
+
         private void OnPlayerLeft(object? sender, PlayerEventArgs args)
         {
             LoggerInstance.Msg($"Player left: {args.Player.Id}");
@@ -56,6 +62,7 @@ namespace QuackAPI
             ServerEvents.SessionChanged -= OnSessionChanged;
             ServerEvents.PlayerJoined -= OnPlayerJoined;
             ServerEvents.PlayerLeft -= OnPlayerLeft;
+            ServerEvents.LocalHostChanged -= OnLocalHostChanged;
             LoggerInstance.Msg("QuackAPI shutting down.");
         }
     }

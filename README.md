@@ -10,11 +10,13 @@ Requires the .NET Framework 4.7.2 targeting pack and a local copy of the game wi
 
 - `Server.State`: local FishNet role (Offline, Client, Host, Server).
 - `Server.IsHost` / `Server.IsServer`: cached local role.
+- `Server.LocalHost`: the local host player once FishNet has identified it; null during startup or outside host sessions.
+- `Player.IsHost`: live host check. An authenticated connection can join before the host role is ready.
 - `Server.Players` / `Server.GetPlayer(id)`: authenticated connections, visible on the local server.
 - `Player.IsConnected`: checks that the exact connection is still active.
 - `Player.Kick()`: requests a normal disconnect, only on the local host, never against the host.
-- `ServerEvents.SessionChanged`, `PlayerJoined`, `PlayerLeft`: observed changes on the Unity game thread.
+- `ServerEvents.SessionChanged`, `PlayerJoined`, `PlayerLeft`, `LocalHostChanged`: observed changes on the Unity game thread.
 
-Call the API from the Unity game thread. Events are based on observed connection snapshots, not pre-join or pre-disconnect interception. IDs are session-local; do not use them for persistent bans. Network role does not distinguish singleplayer, LAN, or Steam lobby visibility. Player snapshots include authenticated connections, not necessarily spawned avatars.
+Call the API from the Unity game thread. Native FishNet callbacks request a connection snapshot on the next Unity update, with periodic reconciliation. Events are not pre-join or pre-disconnect interception. Host-only kicks fail closed until the host connection is resolved. IDs are session-local; do not use them for persistent bans. Network role does not distinguish singleplayer, LAN, or Steam lobby visibility. Player snapshots include authenticated connections, not necessarily spawned avatars.
 
 This is an initial implementation; build and runtime testing against the game are still required. No game binaries are distributed.
