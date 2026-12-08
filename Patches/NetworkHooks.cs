@@ -11,7 +11,7 @@ namespace QuackAPI.Patches
 {
     internal static class NetworkHooks
     {
-        private static readonly Harmony Patcher = new Harmony("QuackAPI.NetworkHooks");
+        private static readonly HarmonyLib.Harmony Patcher = new HarmonyLib.Harmony("QuackAPI.NetworkHooks");
         private static NetworkManager? _manager;
         private static ServerManager? _server;
         private static ClientManager? _client;
