@@ -9,6 +9,12 @@ namespace QuackAPI.Events.Handlers
         public static event EventHandler<SessionChangedEventArgs>? SessionChanged;
         public static event EventHandler<PlayerEventArgs>? PlayerJoined;
         public static event EventHandler<PlayerEventArgs>? PlayerLeft;
+        public static event EventHandler<PlayerEventArgs>? PlayerIdentityChanged;
+
+        internal static void RaisePlayerIdentityChanged(PlayerEventArgs args, Action<string> log)
+        {
+            Dispatch(PlayerIdentityChanged, args, log);
+        }
         public static event EventHandler<LocalHostChangedEventArgs>? LocalHostChanged;
 
         internal static void RaiseLocalHostChanged(LocalHostChangedEventArgs args, Action<string> log)

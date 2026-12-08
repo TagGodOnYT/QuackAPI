@@ -174,6 +174,14 @@ namespace QuackAPI.API.Features
             {
                 ServerEvents.RaisePlayerJoined(new PlayerEventArgs(player), _log);
             }
+
+            foreach (Player player in _snapshot)
+            {
+                if (player.RefreshIdentity())
+                {
+                    ServerEvents.RaisePlayerIdentityChanged(new PlayerEventArgs(player), _log);
+                }
+            }
         }
 
         private static SessionState ReadState(NetworkManager? manager)

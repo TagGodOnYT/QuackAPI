@@ -25,7 +25,9 @@ namespace QuackAPI
             ServerEvents.PlayerJoined += OnPlayerJoined;
             ServerEvents.PlayerLeft += OnPlayerLeft;
             ServerEvents.LocalHostChanged += OnLocalHostChanged;
+            ServerEvents.PlayerIdentityChanged += OnPlayerIdentityChanged;
             NetworkHooks.Initialize(DebugLog, message => LoggerInstance.Error(message));
+            IdentityHooks.Initialize(DebugLog, message => LoggerInstance.Error(message));
             LoggerInstance.Msg("QuackAPI initialized.");
         }
 
@@ -71,6 +73,18 @@ namespace QuackAPI
             }
         }
 
+        private void OnPlayerIdentityChanged(object? sender, PlayerEventArgs args)
+        {
+            if (args.Player.IdentityReady)
+            {
+                LoggerInstance.Msg($"Player identity resolved: {args.Player} (Steam identity: {args.Player.SteamId.HasValue})");
+            }
+            else
+            {
+                DebugLog($"Player identity cleared: {args.Player.Id}");
+            }
+        }
+
         private void OnPlayerLeft(object? sender, PlayerEventArgs args)
         {
             LoggerInstance.Msg($"Player left: {args.Player.Id}");
@@ -78,11 +92,13 @@ namespace QuackAPI
 
         public override void OnDeinitializeMelon()
         {
+            IdentityHooks.Shutdown();
             NetworkHooks.Shutdown();
             Server.Shutdown();
             ServerEvents.SessionChanged -= OnSessionChanged;
             ServerEvents.PlayerJoined -= OnPlayerJoined;
             ServerEvents.PlayerLeft -= OnPlayerLeft;
+            ServerEvents.PlayerIdentityChanged -= OnPlayerIdentityChanged;
             ServerEvents.LocalHostChanged -= OnLocalHostChanged;
             LoggerInstance.Msg("QuackAPI shutting down.");
         }

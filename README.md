@@ -12,6 +12,15 @@ Normal logging reports API initialization, session transitions, authenticated pl
 
 To enable verbose diagnostics, set `DebugLogging = true` in the `[QuackAPI]` section of `UserData/MelonPreferences.cfg` and restart the game.
 
+## Player identity and avatars
+
+- `Player.List` / `Player.Get(int clientId)` / `Player.Get(ulong steamId)` / `Player.Get(string displayName)`: local server lookups; ambiguous results return null.
+- `Player.IdentityReady`, `Player.SteamId`, `Player.DisplayName`: last resolved identity for the connection. Steam ID and name may be null. The identity comes from the game, not independently verified Steam authentication.
+- `Player.Entity`, `Player.GameObject`, `Player.Position`, `Player.Rotation`: live read-only avatar access; null until a unique spawned player component belongs to the connection.
+- `ServerEvents.PlayerIdentityChanged`: observed identity changes after the join event. The last identity remains on a disconnected wrapper for departure handlers; lookups only return current connections.
+
+The native identity service is captured via its Start/Stop/Dispose lifecycle and its name-resolution callback. Debug logging shows service attachment. Persistent bans and session-type classification are not implemented yet.
+
 ## Initial API
 
 - `Server.State`: local FishNet role (Offline, Client, Host, Server).

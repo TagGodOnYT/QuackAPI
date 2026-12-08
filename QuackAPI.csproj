@@ -38,6 +38,10 @@
       <HintPath>$(ManagedPath)\UnityEngine.CoreModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <Reference Include="Facepunch.Steamworks.Win64">
+      <HintPath>$(ManagedPath)\Facepunch.Steamworks.Win64.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
     <Reference Include="Runtime.Systems.Networked">
       <HintPath>$(ManagedPath)\Runtime.Systems.Networked.dll</HintPath>
       <Private>false</Private>
