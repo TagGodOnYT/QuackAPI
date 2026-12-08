@@ -33,6 +33,16 @@ namespace QuackAPI.API.Features
         public static bool IsHost => State == SessionState.Host;
         public static bool IsServer => IsHost || State == SessionState.Server;
 
+        /// <summary>True only on the thread that owns the API and Unity objects.</summary>
+        public static bool IsGameThread => _threadId != 0 && Thread.CurrentThread.ManagedThreadId == _threadId;
+
+        /// <summary>True when the local host is known and the live network state confirms authority.</summary>
+        public static bool HasHostAuthority => IsGameThread && IsHost && _manager != null
+            && _manager.IsHostStarted && ReferenceEquals(InstanceFinder.NetworkManager, _manager)
+            && LocalHost != null;
+
+        public static int PlayerCount => _snapshot.Count;
+
         /// <summary>Read-only snapshot of authenticated connections on the local server.</summary>
         public static IReadOnlyList<Player> Players => _snapshot;
 
@@ -162,6 +172,8 @@ namespace QuackAPI.API.Features
 
             foreach (Player player in left)
             {
+                player.MarkDisconnected();
+                ClearAvatar(player);
                 ServerEvents.RaisePlayerLeft(new PlayerEventArgs(player), _log);
             }
 
@@ -181,7 +193,56 @@ namespace QuackAPI.API.Features
                 {
                     ServerEvents.RaisePlayerIdentityChanged(new PlayerEventArgs(player), _log);
                 }
+
+                RefreshAvatar(player);
             }
+        }
+
+        private static void RefreshAvatar(Player player)
+        {
+            Runtime.Entities.Player.NetworkPlayer? current;
+            try
+            {
+                current = player.Entity;
+            }
+            catch (Exception exception)
+            {
+                // A busted avatar must not make the entire server disappear from our player list.
+                _log($"Unable to inspect avatar for client {player.Id}: {exception.Message}");
+                return;
+            }
+
+            var previous = player.ObservedAvatar;
+            if (ReferenceEquals(previous, current))
+            {
+                return;
+            }
+
+            player.ObservedAvatar = current;
+            if (!ReferenceEquals(previous, null))
+            {
+                ServerEvents.RaisePlayerDespawned(new PlayerAvatarEventArgs(player, previous!), _log);
+            }
+
+            if (current != null)
+            {
+                ServerEvents.RaisePlayerSpawned(new PlayerAvatarEventArgs(player, current), _log);
+            }
+        }
+
+        private static void ClearAvatar(Player player)
+        {
+            var previous = player.ObservedAvatar;
+            player.ObservedAvatar = null;
+            if (!ReferenceEquals(previous, null))
+            {
+                ServerEvents.RaisePlayerDespawned(new PlayerAvatarEventArgs(player, previous!), _log);
+            }
+        }
+
+        internal static void ReportError(string message)
+        {
+            _log(message);
         }
 
         private static SessionState ReadState(NetworkManager? manager)
@@ -266,6 +327,8 @@ namespace QuackAPI.API.Features
 
             foreach (Player player in old)
             {
+                player.MarkDisconnected();
+                ClearAvatar(player);
                 ServerEvents.RaisePlayerLeft(new PlayerEventArgs(player), _log);
             }
 
@@ -279,6 +342,7 @@ namespace QuackAPI.API.Features
         {
             Reset();
             _threadId = 0;
+            Moderation.ClearHistory();
         }
     }
 }

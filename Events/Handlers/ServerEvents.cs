@@ -37,6 +37,29 @@ namespace QuackAPI.Events.Handlers
             Dispatch(PlayerLeft, args, log);
         }
 
+        /// <summary>Observed when a unique server-side avatar appears. Not a pre-spawn hook.</summary>
+        public static event EventHandler<PlayerAvatarEventArgs>? PlayerSpawned;
+
+        /// <summary>Observed when an avatar disappears or is replaced. Not necessarily a death.</summary>
+        public static event EventHandler<PlayerAvatarEventArgs>? PlayerDespawned;
+
+        public static event EventHandler<KickRequestedEventArgs>? KickRequested;
+
+        internal static void RaisePlayerSpawned(PlayerAvatarEventArgs args, Action<string> log)
+        {
+            Dispatch(PlayerSpawned, args, log);
+        }
+
+        internal static void RaisePlayerDespawned(PlayerAvatarEventArgs args, Action<string> log)
+        {
+            Dispatch(PlayerDespawned, args, log);
+        }
+
+        internal static void RaiseKickRequested(KickRequestedEventArgs args, Action<string> log)
+        {
+            Dispatch(KickRequested, args, log);
+        }
+
         private static void Dispatch<T>(EventHandler<T>? handlers, T args, Action<string> log)
             where T : System.EventArgs
         {

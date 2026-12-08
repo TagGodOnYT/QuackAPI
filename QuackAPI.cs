@@ -29,6 +29,9 @@ namespace QuackAPI
             ServerEvents.PlayerLeft += OnPlayerLeft;
             ServerEvents.LocalHostChanged += OnLocalHostChanged;
             ServerEvents.PlayerIdentityChanged += OnPlayerIdentityChanged;
+            ServerEvents.PlayerSpawned += OnPlayerSpawned;
+            ServerEvents.PlayerDespawned += OnPlayerDespawned;
+            ServerEvents.KickRequested += OnKickRequested;
             NetworkHooks.Initialize(DebugLog, message => LoggerInstance.Error(message));
             IdentityHooks.Initialize(DebugLog, message => LoggerInstance.Error(message));
             LoggerInstance.Msg("QuackAPI initialized.");
@@ -82,6 +85,21 @@ namespace QuackAPI
             _playerLogging?.IdentityChanged(args.Player);
         }
 
+        private void OnPlayerSpawned(object? sender, PlayerAvatarEventArgs args)
+        {
+            DebugLog($"Client {args.Player.Id} spawned an avatar.");
+        }
+
+        private void OnPlayerDespawned(object? sender, PlayerAvatarEventArgs args)
+        {
+            DebugLog($"Client {args.Player.Id} lost their avatar.");
+        }
+
+        private void OnKickRequested(object? sender, KickRequestedEventArgs args)
+        {
+            LoggerInstance.Msg($"Kick requested for client {args.Record.ClientId}. Reason: {args.Record.Reason}");
+        }
+
         private void OnPlayerLeft(object? sender, PlayerEventArgs args)
         {
             _playerLogging?.Left(args.Player);
@@ -97,6 +115,9 @@ namespace QuackAPI
             ServerEvents.PlayerJoined -= OnPlayerJoined;
             ServerEvents.PlayerLeft -= OnPlayerLeft;
             ServerEvents.PlayerIdentityChanged -= OnPlayerIdentityChanged;
+            ServerEvents.PlayerSpawned -= OnPlayerSpawned;
+            ServerEvents.PlayerDespawned -= OnPlayerDespawned;
+            ServerEvents.KickRequested -= OnKickRequested;
             ServerEvents.LocalHostChanged -= OnLocalHostChanged;
             LoggerInstance.Msg("QuackAPI shutting down.");
         }

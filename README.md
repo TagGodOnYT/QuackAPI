@@ -21,6 +21,17 @@ To enable verbose diagnostics, set `DebugLogging = true` in the `[QuackAPI]` sec
 
 The native identity service is captured via its Start/Stop/Dispose lifecycle and its name-resolution callback. Debug logging shows service attachment. Persistent bans and session-type classification are not implemented yet.
 
+## Lobby, avatar lifecycle and moderation
+
+- `Lobby.Players`, `Lobby.Host`, `Lobby.PlayerCount`, `Lobby.RemotePlayers`, `Lobby.CanModerate`, `Lobby.IsEmptyOfRemotePlayers`: host-side queries. An empty host lobby is not necessarily singleplayer.
+- `Server.HasHostAuthority`, `Server.IsGameThread`, `Server.PlayerCount`: live authority checks and tracked connection count.
+- `Player.ConnectedAtUtc`, `Player.ConnectedDuration`, `Player.DisconnectedAtUtc`, `Player.HasAvatar`, `Player.Get(NetworkPlayer)`, `Player.Find(string)`: connection timing, avatar lookup and partial name search.
+- `ServerEvents.PlayerSpawned` / `PlayerDespawned`: observed avatar presence changes during reconciliation (normally within one second). These can miss short-lived avatars and are not death or pre-spawn hooks. A despawned component may already be destroyed.
+- `Moderation.Kick(player, reason)`: detailed result, rechecks live host authority and protects the local host. `Player.Kick(reason)` is a boolean convenience wrapper. The reason stays local; it is not a network disconnect reason.
+- `Moderation.KickHistory` / `ServerEvents.KickRequested`: last 128 submitted requests for the current game process, with timestamps, resolved identity and reason. A request does not prove disconnection; observe PlayerLeft to confirm.
+
+No persistent bans, health mutations, session classification or inventory modifications yet. API calls and event subscriptions are intended for the Unity game thread.
+
 ## Initial API
 
 - `Server.State`: local FishNet role (Offline, Client, Host, Server).

@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using FishNet.Connection;
+using QuackAPI.API.Enums;
 using QuackAPI.Patches;
 using Runtime.Entities.Player;
 using UnityEngine;
@@ -14,6 +16,27 @@ namespace QuackAPI.API.Features
 
         /// <summary>Session-local ID. Never use this for persistent bans.</summary>
         public int Id { get; }
+
+        private readonly Stopwatch _connectionClock = Stopwatch.StartNew();
+
+        /// <summary>Time when QuackAPI first observed this authenticated connection.</summary>
+        public DateTimeOffset ConnectedAtUtc { get; } = DateTimeOffset.UtcNow;
+
+        /// <summary>Observed connection duration, frozen when the player leaves.</summary>
+        public TimeSpan ConnectedDuration => _connectionClock.Elapsed;
+        public DateTimeOffset? DisconnectedAtUtc { get; private set; }
+        public bool HasAvatar => Entity != null;
+
+        internal NetworkPlayer? ObservedAvatar { get; set; }
+
+        internal void MarkDisconnected()
+        {
+            if (!DisconnectedAtUtc.HasValue)
+            {
+                DisconnectedAtUtc = DateTimeOffset.UtcNow;
+                _connectionClock.Stop();
+            }
+        }
 
         /// <summary>Last identity reported by the game. Null until Steam identity resolves, or for LAN players.</summary>
         public ulong? SteamId { get; private set; }
@@ -123,6 +146,38 @@ namespace QuackAPI.API.Features
                 string.Equals(player.DisplayName, displayName, StringComparison.OrdinalIgnoreCase));
         }
 
+        /// <summary>Find the tracked owner of this exact avatar.</summary>
+        public static Player? Get(NetworkPlayer entity)
+        {
+            if (entity == null)
+            {
+                return null;
+            }
+
+            return FindUnique(player => ReferenceEquals(player.Entity, entity));
+        }
+
+        /// <summary>Find all connected players whose name contains the query. Never use a fuzzy match for a ban.</summary>
+        public static IReadOnlyList<Player> Find(string query)
+        {
+            var result = new List<Player>();
+            if (string.IsNullOrWhiteSpace(query))
+            {
+                return result.AsReadOnly();
+            }
+
+            foreach (Player player in List)
+            {
+                if (player.IsConnected && player.IdentityReady && player.DisplayName != null
+                    && player.DisplayName.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    result.Add(player);
+                }
+            }
+
+            return result.AsReadOnly();
+        }
+
         private static Player? FindUnique(Func<Player, bool> matches)
         {
             Player? result = null;
@@ -149,7 +204,13 @@ namespace QuackAPI.API.Features
         /// <returns>True when the request was submitted, not when departure is confirmed.</returns>
         public bool Kick()
         {
-            return Server.TryKick(this);
+            return Kick("No reason specified.");
+        }
+
+        /// <summary>Request a kick and record a host-local moderation reason.</summary>
+        public bool Kick(string reason)
+        {
+            return Moderation.Kick(this, reason) == KickResult.Requested;
         }
 
         public override string ToString()
