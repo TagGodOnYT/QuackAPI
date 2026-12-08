@@ -1,0 +1,195 @@
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using FishNet;
+using FishNet.Connection;
+using FishNet.Managing;
+using QuackAPI.API.Enums;
+using QuackAPI.Events.EventArgs;
+using QuackAPI.Events.Handlers;
+
+namespace QuackAPI.API.Features
+{
+    /// <summary>Local network state and host-owned player connections. Use on the Unity game thread.</summary>
+    public static class Server
+    {
+        private static Dictionary<int, Player> _players = new Dictionary<int, Player>();
+        private static IReadOnlyList<Player> _snapshot = Array.AsReadOnly(Array.Empty<Player>());
+        private static NetworkManager? _manager;
+        private static int _threadId;
+        private static Action<string> _log = _ => { };
+        private static string? _lastError;
+
+        public static SessionState State { get; private set; }
+        public static bool IsHost => State == SessionState.Host;
+        public static bool IsServer => IsHost || State == SessionState.Server;
+
+        /// <summary>Read-only snapshot of authenticated connections on the local server.</summary>
+        public static IReadOnlyList<Player> Players => _snapshot;
+
+        public static Player? GetPlayer(int id)
+        {
+            return _players.TryGetValue(id, out Player player) ? player : null;
+        }
+
+        internal static void Initialize(Action<string> log)
+        {
+            _threadId = Thread.CurrentThread.ManagedThreadId;
+            _log = log;
+        }
+
+        internal static void Tick()
+        {
+            try
+            {
+                Refresh();
+                _lastError = null;
+            }
+            catch (Exception exception)
+            {
+                // PRAY this is NEVER TRUE. If networking breaks, fail closed.
+                Reset();
+                if (_lastError != exception.Message)
+                {
+                    _lastError = exception.Message;
+                    _log($"Unable to refresh network state: {exception}");
+                }
+            }
+        }
+
+        private static void Refresh()
+        {
+            NetworkManager? manager = InstanceFinder.NetworkManager;
+            SessionState next = ReadState(manager);
+            SessionState previous = State;
+            bool sameManager = ReferenceEquals(_manager, manager);
+            var current = new Dictionary<int, Player>();
+            var joined = new List<Player>();
+            var left = new List<Player>();
+
+            if (manager != null && (next == SessionState.Host || next == SessionState.Server))
+            {
+                var server = manager.ServerManager;
+                if (server != null && server.Started)
+                {
+                    foreach (NetworkConnection connection in server.Clients.Values)
+                    {
+                        if (connection == null || !connection.IsAuthenticated || !connection.IsActive || connection.Disconnecting)
+                            continue;
+
+                        int id = connection.ClientId;
+
+                        // FishNet can reuse IDs. A new connection is NOT the old duck wearing a hat.
+                        if (sameManager && _players.TryGetValue(id, out Player old) && ReferenceEquals(old.Connection, connection))
+                        {
+                            current.Add(id, old);
+                            continue;
+                        }
+
+                        var player = new Player(connection);
+                        current.Add(id, player);
+                        joined.Add(player);
+                    }
+                }
+            }
+
+            foreach (Player player in _players.Values)
+            {
+                if (!current.TryGetValue(player.Id, out Player existing) || !ReferenceEquals(existing, player))
+                    left.Add(player);
+            }
+
+            // Publish everything before firing events so plugins see the new state, not yesterday's news.
+            _manager = manager;
+            State = next;
+
+            if (joined.Count != 0 || left.Count != 0)
+            {
+                _players = current;
+                var players = new Player[current.Count];
+                current.Values.CopyTo(players, 0);
+                _snapshot = Array.AsReadOnly(players);
+            }
+
+            foreach (Player player in left)
+                ServerEvents.RaisePlayerLeft(new PlayerEventArgs(player), _log);
+
+            if (previous != next)
+                ServerEvents.RaiseSessionChanged(new SessionChangedEventArgs(previous, next), _log);
+
+            foreach (Player player in joined)
+                ServerEvents.RaisePlayerJoined(new PlayerEventArgs(player), _log);
+        }
+
+        private static SessionState ReadState(NetworkManager? manager)
+        {
+            if (manager == null || !manager.Initialized)
+                return SessionState.Offline;
+
+            if (manager.IsHostStarted)
+                return SessionState.Host;
+
+            if (manager.IsServerStarted)
+                return SessionState.Server;
+
+            return manager.IsClientStarted ? SessionState.Client : SessionState.Offline;
+        }
+
+        internal static bool IsCurrent(Player player)
+        {
+            if (Thread.CurrentThread.ManagedThreadId != _threadId || _manager == null || !IsServer)
+                return false;
+
+            if (!ReferenceEquals(InstanceFinder.NetworkManager, _manager) || !_manager.IsServerStarted)
+                return false;
+
+            var server = _manager.ServerManager;
+            if (server == null || !server.Started)
+                return false;
+
+            return _players.TryGetValue(player.Id, out Player tracked)
+                && ReferenceEquals(tracked, player)
+                && server.Clients.TryGetValue(player.Id, out NetworkConnection connection)
+                && ReferenceEquals(connection, player.Connection)
+                && connection.IsAuthenticated
+                && connection.IsActive
+                && !connection.Disconnecting;
+        }
+
+        internal static bool TryKick(Player player)
+        {
+            // Host-only, and recheck actual authority. A cached bool is not a permission system.
+            if (Thread.CurrentThread.ManagedThreadId != _threadId || !IsHost || _manager == null || !_manager.IsHostStarted)
+                return false;
+
+            if (!IsCurrent(player) || player.IsHost || player.Connection.IsHost || player.Connection.IsLocalClient)
+                return false;
+
+            // Let FishNet handle the normal disconnect. No packet shenanigans required.
+            player.Connection.Disconnect(false);
+            return true;
+        }
+
+        private static void Reset()
+        {
+            SessionState previous = State;
+            IReadOnlyList<Player> old = _snapshot;
+            _manager = null;
+            _players.Clear();
+            _snapshot = Array.AsReadOnly(Array.Empty<Player>());
+            State = SessionState.Offline;
+
+            foreach (Player player in old)
+                ServerEvents.RaisePlayerLeft(new PlayerEventArgs(player), _log);
+
+            if (previous != State)
+                ServerEvents.RaiseSessionChanged(new SessionChangedEventArgs(previous, State), _log);
+        }
+
+        internal static void Shutdown()
+        {
+            Reset();
+            _threadId = 0;
+        }
+    }
+}

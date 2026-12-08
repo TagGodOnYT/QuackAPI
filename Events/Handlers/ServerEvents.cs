@@ -1,0 +1,48 @@
+using System;
+using QuackAPI.Events.EventArgs;
+
+namespace QuackAPI.Events.Handlers
+{
+    /// <summary>Events are raised on the Unity game thread after a state refresh.</summary>
+    public static class ServerEvents
+    {
+        public static event EventHandler<SessionChangedEventArgs>? SessionChanged;
+        public static event EventHandler<PlayerEventArgs>? PlayerJoined;
+        public static event EventHandler<PlayerEventArgs>? PlayerLeft;
+
+        internal static void RaiseSessionChanged(SessionChangedEventArgs args, Action<string> log)
+        {
+            Dispatch(SessionChanged, args, log);
+        }
+
+        internal static void RaisePlayerJoined(PlayerEventArgs args, Action<string> log)
+        {
+            Dispatch(PlayerJoined, args, log);
+        }
+
+        internal static void RaisePlayerLeft(PlayerEventArgs args, Action<string> log)
+        {
+            Dispatch(PlayerLeft, args, log);
+        }
+
+        private static void Dispatch<T>(EventHandler<T>? handlers, T args, Action<string> log)
+            where T : System.EventArgs
+        {
+            if (handlers == null)
+                return;
+
+            foreach (EventHandler<T> handler in handlers.GetInvocationList())
+            {
+                try
+                {
+                    handler(null, args);
+                }
+                catch (Exception exception)
+                {
+                    // One plugin exploding should NOT take the entire duck population with it.
+                    log($"Event subscriber failed: {exception}");
+                }
+            }
+        }
+    }
+}
