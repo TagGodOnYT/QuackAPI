@@ -12,15 +12,20 @@ namespace QuackAPI
     public sealed class Bootstrap : MelonMod
     {
         private bool _firstUpdate = true;
+        private MelonPreferences_Entry<bool>? _debugLogging;
 
         public override void OnInitializeMelon()
         {
+            var preferences = MelonPreferences.CreateCategory("QuackAPI");
+            _debugLogging = preferences.CreateEntry("DebugLogging", false,
+                "Debug logging", "Show raw FishNet callbacks and initialization diagnostics.");
+
             Server.Initialize(message => LoggerInstance.Error(message));
             ServerEvents.SessionChanged += OnSessionChanged;
             ServerEvents.PlayerJoined += OnPlayerJoined;
             ServerEvents.PlayerLeft += OnPlayerLeft;
             ServerEvents.LocalHostChanged += OnLocalHostChanged;
-            NetworkHooks.Initialize(message => LoggerInstance.Msg(message), message => LoggerInstance.Error(message));
+            NetworkHooks.Initialize(DebugLog, message => LoggerInstance.Error(message));
             LoggerInstance.Msg("QuackAPI initialized.");
         }
 
@@ -29,10 +34,19 @@ namespace QuackAPI
             if (_firstUpdate)
             {
                 _firstUpdate = false;
-                LoggerInstance.Msg("Unity update callback is running.");
+                DebugLog("Unity update callback is running.");
             }
 
             Server.Tick();
+        }
+
+        private void DebugLog(string message)
+        {
+            // Nobody needs a live commentary on every packet of duck bureaucracy.
+            if (_debugLogging?.Value == true)
+            {
+                LoggerInstance.Msg($"[DEBUG] {message}");
+            }
         }
 
         private void OnSessionChanged(object? sender, SessionChangedEventArgs args)
@@ -42,12 +56,19 @@ namespace QuackAPI
 
         private void OnPlayerJoined(object? sender, PlayerEventArgs args)
         {
-            LoggerInstance.Msg($"Player joined: {args.Player.Id} (host: {args.Player.IsHost})");
+            LoggerInstance.Msg($"Player joined: {args.Player.Id}");
         }
 
         private void OnLocalHostChanged(object? sender, LocalHostChangedEventArgs args)
         {
-            LoggerInstance.Msg(args.Player == null ? "Local host cleared." : $"Local host resolved: {args.Player.Id}");
+            if (args.Player != null)
+            {
+                LoggerInstance.Msg($"Local host resolved: {args.Player.Id}");
+            }
+            else
+            {
+                DebugLog("Local host cleared.");
+            }
         }
 
         private void OnPlayerLeft(object? sender, PlayerEventArgs args)
