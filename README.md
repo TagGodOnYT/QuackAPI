@@ -19,7 +19,7 @@ To enable verbose diagnostics, set `DebugLogging = true` in the `[QuackAPI]` sec
 - `Player.Entity`, `Player.GameObject`, `Player.Position`, `Player.Rotation`: live read-only avatar access; null until a unique spawned player component belongs to the connection.
 - `ServerEvents.PlayerIdentityChanged`: observed identity changes after the join event. The last identity remains on a disconnected wrapper for departure handlers; lookups only return current connections.
 
-The native identity service is captured via its Start/Stop/Dispose lifecycle and its name-resolution callback. Debug logging shows service attachment. Persistent bans and session-type classification are not implemented yet.
+The native identity service is captured via its Start/Stop/Dispose lifecycle and its name-resolution callback. Debug logging shows service attachment. Session-type classification is not implemented yet.
 
 ## Lobby, avatar lifecycle and moderation
 
@@ -30,7 +30,23 @@ The native identity service is captured via its Start/Stop/Dispose lifecycle and
 - `Moderation.Kick(player, reason)`: detailed result, rechecks live host authority and protects the local host. `Player.Kick(reason)` is a boolean convenience wrapper. The reason stays local; it is not a network disconnect reason.
 - `Moderation.KickHistory` / `ServerEvents.KickRequested`: last 128 submitted requests for the current game process, with timestamps, resolved identity and reason. A request does not prove disconnection; observe PlayerLeft to confirm.
 
-No persistent bans, health mutations, session classification or inventory modifications yet. API calls and event subscriptions are intended for the Unity game thread.
+Health mutations, session classification and inventory modifications are not implemented yet. API calls and event subscriptions are intended for the Unity game thread.
+
+## Health and inventory
+
+- `Player.Health`, `MaxHealth`, `IsAlive`: nullable live values from the game's initialized entity health module.
+- `PlayerEvents.HealthChanged`, `Damaged`, `Healed`, `Died`, `HealthReset`: native callbacks, subscribed after avatar/module discovery. Early callbacks before discovery can be missed; the numeric callback value is passed through without assuming a damage delta.
+- `Player.Inventory.IsAvailable`, `GetContainerSize(containerId)`, `Count(containerId, itemId)`, `Contains(containerId, itemId)`: read-only queries. Container and item IDs are game-defined; null means unavailable.
+
+## Local bans
+
+Set `EnablePersistentBans = true` in the QuackAPI MelonPreferences section to opt in. Disabled by default while remote identity is being tested. `BanManager.Ban(player, reason, duration)` saves a permanent or temporary ban; `BanManager.Unban(steamId)` removes one. `BanManager.Records` lists records and `Get(steamId)` returns an active ban. Ban data is stored at UserData/QuackAPI/bans.tsv, with an atomic replacement and backup on changes. Storage errors are reported without overwriting a malformed existing list.
+
+Enforcement checks live host authority, unique game-resolved Steam identity, and host protection. It requests a normal disconnect after identity resolution, not a pre-authentication rejection. Game-resolved Steam IDs are not independently authenticated by this API. Reasons are host-local. Expired bans are ignored; no LAN fallback.
+
+## Plugin lifecycle
+
+Already-loaded MelonLoader mods can implement `IQuackPlugin` and explicitly register via `PluginRegistry.Register` after `IsReady` becomes true. Unregister and shutdown invoke OnDisable. Plugins must unsubscribe their own event handlers. This is not a custom assembly loader or a game-console command system.
 
 ## Initial API
 

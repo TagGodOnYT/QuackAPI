@@ -1,4 +1,7 @@
 using MelonLoader;
+using System.IO;
+using UnityEngine;
+using QuackAPI.Plugins;
 using QuackAPI.Utilities;
 using QuackAPI.API.Features;
 using QuackAPI.Events.EventArgs;
@@ -15,6 +18,7 @@ namespace QuackAPI
         private bool _firstUpdate = true;
         private PlayerLogging? _playerLogging;
         private MelonPreferences_Entry<bool>? _debugLogging;
+        private MelonPreferences_Entry<bool>? _enableBans;
 
         public override void OnInitializeMelon()
         {
@@ -22,8 +26,12 @@ namespace QuackAPI
             _debugLogging = preferences.CreateEntry("DebugLogging", false,
                 "Debug logging", "Show raw FishNet callbacks and initialization diagnostics.");
 
+            _enableBans = preferences.CreateEntry("EnablePersistentBans", false,
+                "Enable persistent bans", "Opt in to enforcing the local ban list in lobbies you host.");
             _playerLogging = new PlayerLogging(message => LoggerInstance.Msg(message), DebugLog);
             Server.Initialize(message => LoggerInstance.Error(message));
+            BanManager.Initialize(Path.Combine(Path.GetDirectoryName(Application.dataPath)!, "UserData", "QuackAPI", "bans.tsv"), () => _enableBans?.Value == true);
+            PluginRegistry.Initialize();
             ServerEvents.SessionChanged += OnSessionChanged;
             ServerEvents.PlayerJoined += OnPlayerJoined;
             ServerEvents.PlayerLeft += OnPlayerLeft;
@@ -47,6 +55,7 @@ namespace QuackAPI
 
             Server.Tick();
             _playerLogging?.Tick();
+            BanManager.Tick();
         }
 
         private void DebugLog(string message)
@@ -107,9 +116,12 @@ namespace QuackAPI
 
         public override void OnDeinitializeMelon()
         {
+            PluginRegistry.Shutdown();
+            BanManager.Shutdown();
             IdentityHooks.Shutdown();
             NetworkHooks.Shutdown();
             Server.Shutdown();
+            Gameplay.Shutdown();
             _playerLogging = null;
             ServerEvents.SessionChanged -= OnSessionChanged;
             ServerEvents.PlayerJoined -= OnPlayerJoined;

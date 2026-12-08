@@ -43,6 +43,18 @@
       <HintPath>$(ManagedPath)\Facepunch.Steamworks.Win64.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <Reference Include="Infernalis">
+      <HintPath>$(ManagedPath)\Infernalis.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Runtime.Systems.Inventory">
+      <HintPath>$(ManagedPath)\Runtime.Systems.Inventory.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Runtime.Systems.Items">
+      <HintPath>$(ManagedPath)\Runtime.Systems.Items.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
     <Reference Include="Runtime.Systems.Networked">
       <HintPath>$(ManagedPath)\Runtime.Systems.Networked.dll</HintPath>
       <Private>false</Private>

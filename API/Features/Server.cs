@@ -195,6 +195,7 @@ namespace QuackAPI.API.Features
                 }
 
                 RefreshAvatar(player);
+                Gameplay.Refresh(player);
             }
         }
 
@@ -221,6 +222,7 @@ namespace QuackAPI.API.Features
             player.ObservedAvatar = current;
             if (!ReferenceEquals(previous, null))
             {
+                Gameplay.Detach(player);
                 ServerEvents.RaisePlayerDespawned(new PlayerAvatarEventArgs(player, previous!), _log);
             }
 
@@ -232,6 +234,7 @@ namespace QuackAPI.API.Features
 
         private static void ClearAvatar(Player player)
         {
+            Gameplay.Detach(player);
             var previous = player.ObservedAvatar;
             player.ObservedAvatar = null;
             if (!ReferenceEquals(previous, null))

@@ -27,6 +27,20 @@ namespace QuackAPI.API.Features
         public DateTimeOffset? DisconnectedAtUtc { get; private set; }
         public bool HasAvatar => Entity != null;
 
+        /// <summary>Null until the game has initialized this player's health module.</summary>
+        public float? Health => Gameplay.GetHealth(this)?.CurrentHealth;
+        public float? MaxHealth => Gameplay.GetHealth(this)?.MaxHealth;
+        public bool? IsAlive
+        {
+            get
+            {
+                var health = Gameplay.GetHealth(this);
+                return health == null ? (bool?)null : !health.IsDead;
+            }
+        }
+
+        public PlayerInventory Inventory => new PlayerInventory(this);
+
         internal NetworkPlayer? ObservedAvatar { get; set; }
 
         internal void MarkDisconnected()
