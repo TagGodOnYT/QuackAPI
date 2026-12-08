@@ -2,6 +2,7 @@ using MelonLoader;
 using QuackAPI.API.Features;
 using QuackAPI.Events.EventArgs;
 using QuackAPI.Events.Handlers;
+using QuackAPI.Patches;
 
 [assembly: MelonInfo(typeof(QuackAPI.Bootstrap), "QuackAPI", "0.1.0", "Nexa")]
 [assembly: MelonGame("VampireSquid", "Quack Hunters")]
@@ -10,17 +11,26 @@ namespace QuackAPI
 {
     public sealed class Bootstrap : MelonMod
     {
+        private bool _firstUpdate = true;
+
         public override void OnInitializeMelon()
         {
             Server.Initialize(message => LoggerInstance.Error(message));
             ServerEvents.SessionChanged += OnSessionChanged;
             ServerEvents.PlayerJoined += OnPlayerJoined;
             ServerEvents.PlayerLeft += OnPlayerLeft;
+            NetworkHooks.Initialize(message => LoggerInstance.Msg(message), message => LoggerInstance.Error(message));
             LoggerInstance.Msg("QuackAPI initialized.");
         }
 
         public override void OnUpdate()
         {
+            if (_firstUpdate)
+            {
+                _firstUpdate = false;
+                LoggerInstance.Msg("Unity update callback is running.");
+            }
+
             Server.Tick();
         }
 
@@ -41,6 +51,7 @@ namespace QuackAPI
 
         public override void OnDeinitializeMelon()
         {
+            NetworkHooks.Shutdown();
             Server.Shutdown();
             ServerEvents.SessionChanged -= OnSessionChanged;
             ServerEvents.PlayerJoined -= OnPlayerJoined;

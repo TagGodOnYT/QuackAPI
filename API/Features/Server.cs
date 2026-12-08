@@ -8,6 +8,7 @@ using FishNet.Managing;
 using QuackAPI.API.Enums;
 using QuackAPI.Events.EventArgs;
 using QuackAPI.Events.Handlers;
+using QuackAPI.Patches;
 
 namespace QuackAPI.API.Features
 {
@@ -69,9 +70,15 @@ namespace QuackAPI.API.Features
             }
         }
 
+        internal static void RequestRefresh()
+        {
+            _nextPoll = 0;
+        }
+
         private static void Refresh()
         {
             NetworkManager? manager = InstanceFinder.NetworkManager;
+            NetworkHooks.Observe(manager);
             SessionState next = ReadState(manager);
             SessionState previous = State;
             bool sameManager = ReferenceEquals(_manager, manager);
