@@ -45,7 +45,7 @@
   </ItemGroup>
 
   <Target Name="ValidateGameReferences" BeforeTargets="ResolveAssemblyReferences">
-    <Error Condition="!Exists('%(Reference.HintPath)')" Text="Missing dependency: %(Reference.HintPath). Verify GamePath and MelonLoader installation." />
+    <Error Condition="'%(Reference.HintPath)' != '' And !Exists('%(Reference.HintPath)')" Text="Missing dependency: %(Reference.HintPath). Verify GamePath and MelonLoader installation." />
   </Target>
 
   <Target Name="DeployQuackAPI" AfterTargets="Build" Condition="'$(DeployMod)' == 'true'">
