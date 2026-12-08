@@ -46,7 +46,13 @@ Enforcement checks live host authority, unique game-resolved Steam identity, and
 
 ## Plugin lifecycle
 
-Already-loaded MelonLoader mods can implement `IQuackPlugin` and explicitly register via `PluginRegistry.Register` after `IsReady` becomes true. Unregister and shutdown invoke OnDisable. Plugins must unsubscribe their own event handlers. This is not a custom assembly loader or a game-console command system.
+Already-loaded MelonLoader mods can implement `IQuackPlugin` and explicitly register via `PluginRegistry.Register` after `IsReady` becomes true. Unregister and shutdown invoke OnDisable. Plugins must unsubscribe their own event handlers. This is not a custom assembly loader.
+
+## Local commands
+
+`CommandRegistry.Register(name, description, hostOnly, handler)` adds a local command. `Execute(name, args)` returns a CommandResult; `Commands` lists registered commands and `Unregister(name)` removes a command. Built-ins: status and players. Host-only commands recheck live authority. Plugins should unregister their commands on disable. The registry is not connected to Quantum Console, chat, or remote network messages.
+
+With DebugLogging enabled, native damaged, healed, died and health reset callbacks are printed for testing.
 
 ## Initial API
 

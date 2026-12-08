@@ -2,6 +2,7 @@ using MelonLoader;
 using System.IO;
 using UnityEngine;
 using QuackAPI.Plugins;
+using QuackAPI.Commands;
 using QuackAPI.Utilities;
 using QuackAPI.API.Features;
 using QuackAPI.Events.EventArgs;
@@ -31,6 +32,7 @@ namespace QuackAPI
             _playerLogging = new PlayerLogging(message => LoggerInstance.Msg(message), DebugLog);
             Server.Initialize(message => LoggerInstance.Error(message));
             BanManager.Initialize(Path.Combine(Path.GetDirectoryName(Application.dataPath)!, "UserData", "QuackAPI", "bans.tsv"), () => _enableBans?.Value == true);
+            CommandRegistry.Initialize();
             PluginRegistry.Initialize();
             ServerEvents.SessionChanged += OnSessionChanged;
             ServerEvents.PlayerJoined += OnPlayerJoined;
@@ -40,6 +42,10 @@ namespace QuackAPI
             ServerEvents.PlayerSpawned += OnPlayerSpawned;
             ServerEvents.PlayerDespawned += OnPlayerDespawned;
             ServerEvents.KickRequested += OnKickRequested;
+            PlayerEvents.Damaged += OnHealthEvent;
+            PlayerEvents.Healed += OnHealthEvent;
+            PlayerEvents.Died += OnHealthEvent;
+            PlayerEvents.HealthReset += OnHealthEvent;
             NetworkHooks.Initialize(DebugLog, message => LoggerInstance.Error(message));
             IdentityHooks.Initialize(DebugLog, message => LoggerInstance.Error(message));
             LoggerInstance.Msg("QuackAPI initialized.");
@@ -109,6 +115,11 @@ namespace QuackAPI
             LoggerInstance.Msg($"Kick requested for client {args.Record.ClientId}. Reason: {args.Record.Reason}");
         }
 
+        private void OnHealthEvent(object? sender, PlayerHealthEventArgs args)
+        {
+            DebugLog($"Client {args.Player.Id}: {args.Kind}, health {args.Health}/{args.MaxHealth}, value {args.Value}");
+        }
+
         private void OnPlayerLeft(object? sender, PlayerEventArgs args)
         {
             _playerLogging?.Left(args.Player);
@@ -117,6 +128,7 @@ namespace QuackAPI
         public override void OnDeinitializeMelon()
         {
             PluginRegistry.Shutdown();
+            CommandRegistry.Shutdown();
             BanManager.Shutdown();
             IdentityHooks.Shutdown();
             NetworkHooks.Shutdown();
@@ -130,6 +142,10 @@ namespace QuackAPI
             ServerEvents.PlayerSpawned -= OnPlayerSpawned;
             ServerEvents.PlayerDespawned -= OnPlayerDespawned;
             ServerEvents.KickRequested -= OnKickRequested;
+            PlayerEvents.Damaged -= OnHealthEvent;
+            PlayerEvents.Healed -= OnHealthEvent;
+            PlayerEvents.Died -= OnHealthEvent;
+            PlayerEvents.HealthReset -= OnHealthEvent;
             ServerEvents.LocalHostChanged -= OnLocalHostChanged;
             LoggerInstance.Msg("QuackAPI shutting down.");
         }

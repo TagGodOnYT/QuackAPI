@@ -54,7 +54,7 @@ namespace QuackAPI.Plugins
             }
 
             Plugins.Remove(id);
-            Order.Remove(id);
+            Order.RemoveAll(value => string.Equals(value, id, StringComparison.OrdinalIgnoreCase));
             Disable(plugin, id);
             return true;
         }
