@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using Runtime.Entities.Player.Inventory.Management;
+using Runtime.Systems.Inventory;
+using Runtime.Systems.Inventory.Config;
 using Runtime.Systems.Inventory.ItemContainers.Containers;
 
 namespace QuackAPI.API.Features
@@ -14,7 +16,7 @@ namespace QuackAPI.API.Features
             _player = player;
         }
 
-        private PlayerInventoryManager? Resolve()
+        private IPlayerInventoryContainerRegistry? Resolve()
         {
             if (!_player.IsConnected)
             {
@@ -27,10 +29,51 @@ namespace QuackAPI.API.Features
                 return null;
             }
 
+            // The native composition registers the manager under its interface.
+            if (entity.TryGetModule<IPlayerInventoryContainerRegistry>(out var registry) && registry != null)
+            {
+                return registry;
+            }
+
             return entity.TryGetModule<PlayerInventoryManager>(out var inventory) ? inventory : null;
         }
 
         public bool IsAvailable => Resolve() != null;
+
+        /// <summary>Configured physical and combined container IDs, not guessed numeric ranges.</summary>
+        public IReadOnlyList<int>? GetContainerIds()
+        {
+            var entity = _player.Entity?.Entity;
+            if (entity == null || !entity.IsInitialized || !entity.TryGetModule<IPlayerInventorySetup>(out var setup) || setup == null)
+            {
+                return null;
+            }
+
+            var ids = new SortedSet<int>();
+            if (setup.Containers != null)
+            {
+                foreach (var config in setup.Containers)
+                {
+                    if (config != null)
+                    {
+                        ids.Add(config.ID);
+                    }
+                }
+            }
+
+            if (setup.CombinedContainerDefinitions != null)
+            {
+                foreach (var config in setup.CombinedContainerDefinitions)
+                {
+                    if (config != null)
+                    {
+                        ids.Add(config.ID);
+                    }
+                }
+            }
+
+            return new List<int>(ids).AsReadOnly();
+        }
 
         private IReadOnlyItemContainer? GetContainer(int containerId)
         {

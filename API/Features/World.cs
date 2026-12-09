@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using FishNet;
 using FishNet.Object;
 using Runtime.Entities.Player;
+using Runtime.Entities.Item;
+using Runtime.Entities.Creatures;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -17,6 +19,8 @@ namespace QuackAPI.API.Features
         public int? OwnerId { get; }
         public bool IsSceneObject { get; }
         public bool IsPlayerAvatar { get; }
+        public WorldItem? Item { get; }
+        public WorldCreature? Creature { get; }
         public Vector3 Position { get; }
         public Quaternion Rotation { get; }
         public IReadOnlyList<string> BehaviourTypes { get; }
@@ -41,6 +45,16 @@ namespace QuackAPI.API.Features
                 }
 
                 types.Add(behaviour.GetType().FullName ?? behaviour.GetType().Name);
+                if (behaviour is ItemEntity item && Item == null)
+                {
+                    Item = WorldItem.Capture(item);
+                }
+
+                if (behaviour is NetworkCreature creature && Creature == null)
+                {
+                    Creature = WorldCreature.Capture(creature);
+                }
+
                 if (behaviour is NetworkPlayer)
                 {
                     avatar = true;

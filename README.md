@@ -2,6 +2,8 @@
 
 An early MelonLoader API for Quack Hunters, intended for singleplayer tooling and administration of lobbies you host.
 
+See [development goals](GOALS.md) for the roadmap and runtime verification status.
+
 ## Building
 
 Requires the .NET Framework 4.8 targeting pack and a local copy of the game with MelonLoader installed. The project uses local game assembly references. Override the game location using `-p:GamePath="C:\path\to\QuackHuntersDemo"` when building, or set it in your local build configuration. Use `-p:DeployMod=false` to skip copying the built DLL to Mods.
@@ -59,9 +61,9 @@ With DebugLogging enabled, native damaged, healed, died and health reset callbac
 - `World.Snapshot()` captures the local host's spawned FishNet objects, with names, scene, owner client ID, transform, scene-object and player-avatar flags, and network behaviour type names. `World.Get(id)` queries the current object. These are immutable snapshots, not live object handles. IDs are session-local and reusable. No world data is returned in a client-only session.
 - `World.ActiveScene` and `World.LoadedScenes` report the host's Unity scenes; these are not gameplay phase or lobby-type classification.
 - `Player.Inventory.GetSlots(containerId)` returns immutable slot records with index, container ID, nullable item ID and amount. Null means the container is unavailable. Container IDs remain game-defined. No item mutations.
-- `Activity.Records` contains the latest 256 observed session, identity, join/leave, avatar, health and kick events, oldest first. `Activity.Clear()` clears the in-memory log on the game thread. No disk writes, raw network packets or live object references. Events still depend on native callback availability.
+- `Activity.Records` contains the latest 256 activity records, oldest first. Consecutive heals for the same connection within two seconds aggregate in the history only; native `PlayerEvents.Healed` remains unchanged. `Count`, `FirstTimestampUtc`, `TimestampUtc` and `CallbackTotal` describe aggregates. `Activity.Query(kind, clientId)` filters records. `Activity.Clear()` clears the in-memory log on the game thread. No disk writes, raw network packets or live object references. Events still depend on native callback availability.
 
-Kicking has been confirmed by the maintainer in a hosted game. Persistent and temporary bans still require independent testing. The new inspection APIs have been checked against assembly metadata but need a local compile and runtime test.
+Kicking, native damage/heal/death/reset events and world snapshots have been confirmed by the maintainer. `Player.Inventory.GetContainerIds()` uses the native inventory setup and the registry lookup now uses the interface registered by the game. `WorldObject.Item` and `Creature` expose optional read-only native module snapshots. These changes need local build/runtime validation. Persistent and temporary bans still require independent testing.
 
 ## Initial API
 
