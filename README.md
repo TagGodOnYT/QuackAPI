@@ -54,6 +54,15 @@ Already-loaded MelonLoader mods can implement `IQuackPlugin` and explicitly regi
 
 With DebugLogging enabled, native damaged, healed, died and health reset callbacks are printed for testing.
 
+## World, inventory snapshots and activity
+
+- `World.Snapshot()` captures the local host's spawned FishNet objects, with names, scene, owner client ID, transform, scene-object and player-avatar flags, and network behaviour type names. `World.Get(id)` queries the current object. These are immutable snapshots, not live object handles. IDs are session-local and reusable. No world data is returned in a client-only session.
+- `World.ActiveScene` and `World.LoadedScenes` report the host's Unity scenes; these are not gameplay phase or lobby-type classification.
+- `Player.Inventory.GetSlots(containerId)` returns immutable slot records with index, container ID, nullable item ID and amount. Null means the container is unavailable. Container IDs remain game-defined. No item mutations.
+- `Activity.Records` contains the latest 256 observed session, identity, join/leave, avatar, health and kick events, oldest first. `Activity.Clear()` clears the in-memory log on the game thread. No disk writes, raw network packets or live object references. Events still depend on native callback availability.
+
+Kicking has been confirmed by the maintainer in a hosted game. Persistent and temporary bans still require independent testing. The new inspection APIs have been checked against assembly metadata but need a local compile and runtime test.
+
 ## Initial API
 
 - `Server.State`: local FishNet role (Offline, Client, Host, Server).

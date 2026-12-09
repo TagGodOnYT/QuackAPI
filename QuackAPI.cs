@@ -9,7 +9,7 @@ using QuackAPI.Events.EventArgs;
 using QuackAPI.Events.Handlers;
 using QuackAPI.Patches;
 
-[assembly: MelonInfo(typeof(QuackAPI.Bootstrap), "QuackAPI", "0.1.0", "Nexa")]
+[assembly: MelonInfo(typeof(QuackAPI.Bootstrap), "QuackAPI", "0.2.0", "Nexa")]
 [assembly: MelonGame("VampireSquid", "Quack Hunters")]
 
 namespace QuackAPI
@@ -33,6 +33,7 @@ namespace QuackAPI
             Server.Initialize(message => LoggerInstance.Error(message));
             BanManager.Initialize(Path.Combine(Path.GetDirectoryName(Application.dataPath)!, "UserData", "QuackAPI", "bans.tsv"), () => _enableBans?.Value == true);
             CommandRegistry.Initialize();
+            Activity.Initialize();
             PluginRegistry.Initialize();
             ServerEvents.SessionChanged += OnSessionChanged;
             ServerEvents.PlayerJoined += OnPlayerJoined;
@@ -133,6 +134,7 @@ namespace QuackAPI
             IdentityHooks.Shutdown();
             NetworkHooks.Shutdown();
             Server.Shutdown();
+            Activity.Shutdown();
             Gameplay.Shutdown();
             _playerLogging = null;
             ServerEvents.SessionChanged -= OnSessionChanged;

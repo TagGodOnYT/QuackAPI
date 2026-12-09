@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Runtime.Entities.Player.Inventory.Management;
 using Runtime.Systems.Inventory.ItemContainers.Containers;
 
@@ -46,6 +47,32 @@ namespace QuackAPI.API.Features
             {
                 return null;
             }
+        }
+
+        /// <summary>Capture the current slots in a known container. Null means unavailable.</summary>
+        public IReadOnlyList<InventorySlot>? GetSlots(int containerId)
+        {
+            var container = GetContainer(containerId);
+            if (container == null)
+            {
+                return null;
+            }
+
+            var result = new List<InventorySlot>();
+            foreach (var reference in container.GetSlots())
+            {
+                if (!reference.IsValid || reference.ReadOnlySlot == null)
+                {
+                    continue;
+                }
+
+                var slot = reference.ReadOnlySlot;
+                var value = slot.ItemValue;
+                result.Add(new InventorySlot(reference.ContainerID, reference.SlotIndex,
+                    slot.IsEmpty ? (int?)null : value.ItemID, slot.IsEmpty ? 0 : value.Amount));
+            }
+
+            return result.AsReadOnly();
         }
 
         public int? GetContainerSize(int containerId) => GetContainer(containerId)?.Size;
