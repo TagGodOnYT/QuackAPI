@@ -11,7 +11,8 @@ Status: implemented means code exists, verified means observed in-game. Do not m
 
 ## Current milestone
 
-- [ ] Fix inventory module resolution and discover configured container IDs. (Interface registration confirmed in game IL; fix implemented, runtime test pending.)
+- [x] Fix inventory module resolution and enumerate inventory slots. (Local host slot IDs and amounts verified.)
+- [ ] Verify configured container discovery, combined containers and remote inventories.
 - [ ] Aggregate consecutive healing in the activity history, preserving all plugin callbacks. (Implemented; runtime test pending.)
 - [ ] Add activity filtering by player and event kind. (API implemented; UI/runtime validation pending.)
 - [ ] Dedicated item wrapper. (Read-only native item handler snapshot implemented; runtime test pending.)
@@ -19,7 +20,8 @@ Status: implemented means code exists, verified means observed in-game. Do not m
 - [ ] World object spawn/despawn events. Distinguish observed reconciliation from native lifecycle events.
 - [ ] Investigate native item spawning and verify host permissions, persistence and synchronization.
 - [ ] Implement host-authorized healing and health modification after native authority behavior is confirmed.
-- [ ] Improve QuackTools menu background opacity and readability.
+- [x] Improve QuackTools menu background opacity and readability. (Opaque background verified.)
+- [ ] Resolve item definitions, localized names, descriptions, stack limits and flags from the native catalog. (Implemented; local compile and runtime test pending.)
 
 ## Further validation
 

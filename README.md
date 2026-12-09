@@ -40,6 +40,16 @@ Health mutations, session classification and inventory modifications are not imp
 - `PlayerEvents.HealthChanged`, `Damaged`, `Healed`, `Died`, `HealthReset`: native callbacks, subscribed after avatar/module discovery. Early callbacks before discovery can be missed; the numeric callback value is passed through without assuming a damage delta.
 - `Player.Inventory.IsAvailable`, `GetContainerSize(containerId)`, `Count(containerId, itemId)`, `Contains(containerId, itemId)`: read-only queries. Container and item IDs are game-defined; null means unavailable.
 
+## Item definitions
+
+- `Item.IsAvailable`: whether the game's native `ItemConfigProvider` exposes its configuration list.
+- `Item.Get(int id)`: capture the definition for a unique configured item ID; null if unknown, ambiguous or unavailable.
+- `Item.List` / `Item.Snapshot()`: read-only catalog snapshots; duplicate IDs are omitted.
+- `Item.Find(string query)`: search localized display names, asset names or exact numeric IDs.
+- Definition fields: `Id`, `Name`, `AssetName`, `HasLocalizedName`, `Description`, `MaxStackSize`, `Flags` and `Category`. Category represents the native flags (e.g. equipment), not inferred gameplay classifications.
+
+This is configuration data, not a spawned item or an inventory stack. Localization uses the game's own string getters and falls back to asset names if they return no value or throw. Description can be null. Query on demand on the Unity game thread; the catalog is not polled. No item creation or mutation. For inventory or world item snapshots, pass their ItemId to Item.Get when present.
+
 ## Local bans
 
 Set `EnablePersistentBans = true` in the QuackAPI MelonPreferences section to opt in. Disabled by default while remote identity is being tested. `BanManager.Ban(player, reason, duration)` saves a permanent or temporary ban; `BanManager.Unban(steamId)` removes one. `BanManager.Records` lists records and `Get(steamId)` returns an active ban. Ban data is stored at UserData/QuackAPI/bans.tsv, with an atomic replacement and backup on changes. Storage errors are reported without overwriting a malformed existing list.
@@ -63,7 +73,7 @@ With DebugLogging enabled, native damaged, healed, died and health reset callbac
 - `Player.Inventory.GetSlots(containerId)` returns immutable slot records with index, container ID, nullable item ID and amount. Null means the container is unavailable. Container IDs remain game-defined. No item mutations.
 - `Activity.Records` contains the latest 256 activity records, oldest first. Consecutive heals for the same connection within two seconds aggregate in the history only; native `PlayerEvents.Healed` remains unchanged. `Count`, `FirstTimestampUtc`, `TimestampUtc` and `CallbackTotal` describe aggregates. `Activity.Query(kind, clientId)` filters records. `Activity.Clear()` clears the in-memory log on the game thread. No disk writes, raw network packets or live object references. Events still depend on native callback availability.
 
-Kicking, native damage/heal/death/reset events and world snapshots have been confirmed by the maintainer. `Player.Inventory.GetContainerIds()` uses the native inventory setup and the registry lookup now uses the interface registered by the game. `WorldObject.Item` and `Creature` expose optional read-only native module snapshots. These changes need local build/runtime validation. Persistent and temporary bans still require independent testing.
+Kicking, native damage/heal/death/reset events and world snapshots have been confirmed by the maintainer. `Player.Inventory.GetContainerIds()` uses the native inventory setup and the registry lookup now uses the interface registered by the game. `WorldObject.Item` and `Creature` expose optional read-only native module snapshots. The maintainer has verified local inventory slot IDs and amounts, and the opaque QuackTools background. Configured container discovery, remote inventory, item/creature state and the new item catalog still need validation. Persistent and temporary bans still require independent testing.
 
 ## Initial API
 
